@@ -9,9 +9,6 @@ workbench-data/
 *.tmp
 *.log
 
-# Downloaded third-party extension packages (.crx/.zip)
-samples/
-
 # OS generated files
 .DS_Store
 Thumbs.db
