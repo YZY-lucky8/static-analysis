@@ -1,0 +1,20 @@
+{
+  "name": "dynamic-analysis-poc",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Chromium Extension 动态分析引擎（Playwright + CDP + agent-tools/1.0）",
+  "scripts": {
+    "start": "node test.js",
+    "test": "node test.js",
+    "analyze": "node cli.js",
+    "test:evil-sim": "node cli.js --ext fixtures/evil-sim-extension --port 8787 --out evidence/evil-sim-evidence.json --assert-fixture evil-sim",
+    "report:visual": "node scripts/generate-visual-demo.js",
+    "agent:capabilities": "node agent-cli.js capabilities",
+    "agent:samples": "node scripts/generate-agent-samples.js",
+    "workbench": "node workbench/server.js --open",
+    "workbench:headless-server": "node workbench/server.js --no-open"
+  },
+  "dependencies": {
+    "playwright": "^1.63.0"
+  }
+}

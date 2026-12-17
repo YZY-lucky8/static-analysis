@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>扩展动态分析可视化工作台 · agent-tools/1.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">DA</div>
+      <div>
+        <div class="brand-title">Chromium 扩展动态分析工作台</div>
+        <div class="brand-sub">基于 Playwright + 外部无侵入 CDP · 严格遵循 <code>agent-tools/1.0</code> 协议内核</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="cap-badge" class="status-pill neutral">检测能力加载中...</span>
+      <span id="queue-badge" class="status-pill neutral">队列空闲</span>
+      <button id="btn-shutdown" class="btn btn-sm btn-danger-ghost" type="button" title="安全停止本地工作台后台服务">停止服务</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧：样本预检、策略预设、动态参数与历史记录 -->
+    <aside class="left-rail">
+      <!-- 1. 样本选择与上传 -->
+      <section class="card" id="card-sample">
+        <div class="card-head">
+          <h2>1. 待测样本与快速预检 <span class="zh-inline">（支持目录 / .crx / .zip）</span></h2>
+          <button id="btn-inspect" class="btn btn-sm btn-ghost" type="button">重新预检</button>
+        </div>
+
+        <label class="field-label" for="sample-select">选择本地或已上传样本</label>
+        <select id="sample-select" class="input"></select>
+
+        <div class="row-inline mt-8">
+          <input id="sample-path-input" class="input mono" type="text" placeholder="或手动输入任意 .crx / .zip / 已解包目录的绝对路径..." />
+        </div>
+
+        <div id="dropzone" class="dropzone mt-8" tabindex="0">
+          <input id="file-upload" type="file" accept=".crx,.zip" hidden />
+          <span>拖拽 <code>.crx</code> / <code>.zip</code> 到此处，或 <button id="btn-pick-file" type="button" class="link-btn">点击上传安装包</button></span>
+        </div>
+
+        <!-- 预检摘要与智能建议插槽 -->
+        <div id="inspect-box" class="inspect-box mt-10">
+          <div class="muted small">选择样本后将自动解析 Manifest 并生成差异化测试建议</div>
+        </div>
+      </section>
+
+      <!-- 2. 差异化检测配置（预设 + Schema 动态表单） -->
+      <section class="card" id="card-config">
+        <div class="card-head">
+          <h2>2. 检测策略与差异化参数 <span class="zh-inline">（先选预设，也可自己微调）</span></h2>
+          <div class="row-actions">
+            <button id="btn-save-preset" class="btn btn-sm btn-ghost" type="button">另存预设</button>
+            <button id="btn-del-preset" class="btn btn-sm btn-danger-ghost" type="button" hidden>删除</button>
+          </div>
+        </div>
+
+        <label class="field-label" for="preset-select">检测预设模板（Presets）</label>
+        <select id="preset-select" class="input"></select>
+        <div id="preset-desc" class="preset-desc mt-6"></div>
+
+        <div class="grid-2 mt-10">
+          <div>
+            <label class="field-label" for="scenario-select">实验场景 (<code>scenario_id</code>)</label>
+            <select id="scenario-select" class="input"></select>
+          </div>
+          <div>
+            <label class="field-label" for="timeout-input">超时上限 (<code>timeout_seconds</code>)</label>
+            <input id="timeout-input" class="input" type="number" min="5" max="300" step="5" value="90" />
+          </div>
+        </div>
+        <div id="scenario-desc" class="muted small mt-4"></div>
+
+        <!-- Schema 驱动动态表单插槽 -->
+        <details class="mt-10" open>
+          <summary class="section-toggle">场景参数配置 (<code>scenario_args</code> · 由 JSON Schema 自动生成)</summary>
+          <div id="schema-form-host" class="schema-form-host mt-8"></div>
+        </details>
+
+        <!-- 观测类别多选（从 capabilities.observations 自动渲染） -->
+        <details class="mt-10">
+          <summary class="section-toggle">观测类别开关 (<code>requested_observations</code>)</summary>
+          <div id="observations-host" class="obs-grid mt-8"></div>
+        </details>
+
+        <div class="mt-10">
+          <label class="field-label" for="run-note-input">本次备注（可选，例如：特殊测试加白名单验证）</label>
+          <input id="run-note-input" class="input" type="text" placeholder="记录本次针对该插件调了什么参数..." />
+        </div>
+
+        <div class="run-cta-row mt-12">
+          <button id="btn-run" class="btn btn-primary" type="button">开始动态检测</button>
+          <button id="btn-cancel" class="btn btn-danger" type="button" disabled>立即取消</button>
+        </div>
+      </section>
+
+      <!-- 3. 历史运行列表 -->
+      <section class="card" id="card-history">
+        <div class="card-head">
+          <h2>3. 历史检测记录 (<span id="runs-count">0</span>)</h2>
+          <input id="runs-search" class="input input-sm" type="text" placeholder="筛选样本/状态/预设..." />
+        </div>
+        <div id="runs-list" class="runs-list"></div>
+      </section>
+    </aside>
+
+    <!-- 右侧：实时运行进度条 + 注册表驱动多面板工作区 -->
+    <section class="workspace">
+      <div id="toast-bar" class="toast-bar" hidden></div>
+
+      <!-- 实时任务状态横幅 -->
+      <div id="live-banner" class="live-banner" hidden>
+        <div class="live-banner-top">
+          <div class="live-title-wrap">
+            <span class="pulse-dot"></span>
+            <strong id="live-title">正在准备任务...</strong>
+            <span id="live-stage" class="status-pill info">queued</span>
+          </div>
+          <button id="btn-banner-cancel" class="btn btn-sm btn-danger" type="button">取消当前任务</button>
+        </div>
+        <div id="live-message" class="live-message">等待调度启动...</div>
+        <div id="live-steps" class="live-steps"></div>
+      </div>
+
+      <!-- 面板标签页（由 js/panels/index.js 动态注册） -->
+      <div id="panel-tabs" class="panel-tabs"></div>
+
+      <!-- 面板渲染容器 -->
+      <div id="panel-host" class="panel-host">
+        <div class="empty-hero">
+          <h3>尚未选择检测结果</h3>
+          <p>请在左侧选择一个插件（或拖拽上传 <code>.crx</code> / <code>.zip</code>），查看 Manifest 预检建议后点击 <strong>“开始动态检测”</strong>，或在历史记录中点击已有运行回看详细证据。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 截图放大模态框 -->
+  <div id="img-modal" class="modal-backdrop" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="img-modal-title" class="mono small"></span>
+        <button id="img-modal-close" class="btn btn-sm btn-ghost" type="button">关闭</button>
+      </div>
+      <img id="img-modal-src" alt="Screenshot preview" />
+    </div>
+  </div>
+
+  <!-- 另存自定义预设模态框 -->
+  <div id="preset-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog">
+      <h3>将当前策略保存为自定义预设</h3>
+      <p class="muted small">将连同当前的 <code>scenario_id</code>、场景参数、观测开关与超时时间一起保存，方便以后对同类特殊插件一键复用。</p>
+      <label class="field-label mt-8" for="new-preset-name">预设名称</label>
+      <input id="new-preset-name" class="input" type="text" placeholder="例如：需要放行 CDN 的内容脚本测试" />
+      <label class="field-label mt-8" for="new-preset-desc">说明（可选）</label>
+      <input id="new-preset-desc" class="input" type="text" placeholder="适用插件类型及处理说明" />
+      <div class="row-actions right mt-12">
+        <button id="btn-preset-cancel" class="btn btn-ghost" type="button">取消</button>
+        <button id="btn-preset-confirm" class="btn btn-primary" type="button">保存预设</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

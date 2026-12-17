@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Dynamic Analysis PoC Extension",
+  "version": "1.0.0",
+  "description": "用于 Chromium 扩展动态分析 PoC 的最小测试插件",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "PoC Extension",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Simulated Malicious Behavior Fixture (Local Only)",
+  "version": "1.0.0",
+  "description": "仅用于本地动态分析引擎验收的模拟恶意扩展夹具：不向任何测试框架主动上报，仅向 127.0.0.1:8787 模拟外联",
+  "permissions": ["storage", "alarms", "tabs"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "Sim Helper",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

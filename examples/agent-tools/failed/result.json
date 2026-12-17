@@ -1,0 +1,77 @@
+{
+  "schema_version": "agent-tools/1.0",
+  "tool_name": "dynamic.analyze",
+  "tool_version": "0.3.0",
+  "request_id": "req_demo_dynamic_failed_001",
+  "run_id": "dynamic_run_1796890100118_671f218d",
+  "sample_id": "demo_missing_sample",
+  "sample_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "status": "failed",
+  "summary": "请求前置校验未通过（SAMPLE_NOT_FOUND）：样本路径不存在: C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\fixtures\\does-not-exist-sample.crx",
+  "duration_ms": 0,
+  "data": {
+    "scenario_id": "default_suite",
+    "environment": {
+      "browser": "Chromium (Playwright)",
+      "browser_version": null,
+      "node_version": "v24.18.0",
+      "headless": false,
+      "load_method": null,
+      "extension_id": null,
+      "extension_name": null,
+      "extension_version": null,
+      "manifest_version": null,
+      "network_mode": null,
+      "popup_open_method": null
+    },
+    "started_at": "2026-12-10T16:08:20.118+08:00",
+    "ended_at": "2026-12-10T16:08:20.118+08:00",
+    "actions": [],
+    "stop_reason": "invalid_request",
+    "cleanup_status": "completed",
+    "verification": {
+      "checked": false,
+      "target": null,
+      "computed_sha256": null,
+      "matches_sample_sha256": null,
+      "note": "校验未通过"
+    },
+    "findings": null
+  },
+  "evidence": [],
+  "artifacts": [],
+  "coverage": {
+    "extension_loaded": false,
+    "observation_seconds": 0,
+    "observations": {
+      "network": {
+        "status": "not_attempted",
+        "event_count": 0,
+        "reason": "请求前置校验未通过，未启动动态观测"
+      },
+      "honeytoken_exfil": {
+        "status": "not_attempted",
+        "event_count": 0,
+        "reason": "请求前置校验未通过，未启动动态观测"
+      }
+    }
+  },
+  "limitations": [
+    "以未打包目录或解包后加载方式运行：chrome.runtime.onInstalled(reason=\"update\") 与 onStartup 不会触发",
+    "默认以有头模式 (headless=false) 启动独立临时 profile 运行扩展；若环境无图形界面需外部虚拟显示支持",
+    "默认开启 block_external 网络策略（拦截非回环外网连接），无法观测需要真实外网响应驱动的后继载荷",
+    "未实现 chrome.runtime.sendMessage 内容 Hook (runtime_message=false) 与逐次 storage_write Hook (storage_write=false)",
+    "仅做被动诱饵外传解码检测（URL/Base64/明文），无法解开强加密后外传的载荷"
+  ],
+  "errors": [
+    {
+      "code": "SAMPLE_NOT_FOUND",
+      "message": "样本路径不存在: C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\fixtures\\does-not-exist-sample.crx",
+      "operation": "run_dynamic",
+      "resource": "C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\fixtures\\does-not-exist-sample.crx",
+      "scope": "resource",
+      "retryable": false,
+      "details": {}
+    }
+  ]
+}

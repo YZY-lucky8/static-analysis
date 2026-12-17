@@ -1,0 +1,285 @@
+{
+  "schema_version": "agent-tools/1.0",
+  "tool_name": "dynamic.analyze",
+  "tool_version": "0.3.0",
+  "available": true,
+  "unavailable_reason": null,
+  "input_formats": [
+    "crx",
+    "zip",
+    "directory"
+  ],
+  "operations": [
+    "get_capabilities",
+    "run_dynamic"
+  ],
+  "execution_mode": "sync",
+  "limits": {
+    "max_crx_files": 10000,
+    "max_unpacked_bytes": 209715200,
+    "max_post_data_chars": 8192,
+    "max_response_body_chars": 8192,
+    "max_ws_payload_chars": 4096,
+    "max_dom_mutations_per_page": 200,
+    "max_fingerprint_events_per_page": 100,
+    "max_popup_auto_clicks": 5,
+    "max_timeout_seconds": 300,
+    "cleanup_timeout_seconds": 15,
+    "units": {
+      "max_crx_files": "files",
+      "max_unpacked_bytes": "bytes (200 MiB)",
+      "max_post_data_chars": "chars",
+      "max_response_body_chars": "chars",
+      "max_ws_payload_chars": "chars",
+      "max_dom_mutations_per_page": "events",
+      "max_fingerprint_events_per_page": "events",
+      "max_popup_auto_clicks": "clicks",
+      "max_timeout_seconds": "seconds",
+      "cleanup_timeout_seconds": "seconds"
+    }
+  },
+  "limitations": [
+    "以未打包目录或解包后加载方式运行：chrome.runtime.onInstalled(reason=\"update\") 与 onStartup 不会触发",
+    "默认以有头模式 (headless=false) 启动独立临时 profile 运行扩展；若环境无图形界面需外部虚拟显示支持",
+    "默认开启 block_external 网络策略（拦截非回环外网连接），无法观测需要真实外网响应驱动的后继载荷",
+    "未实现 chrome.runtime.sendMessage 内容 Hook (runtime_message=false) 与逐次 storage_write Hook (storage_write=false)",
+    "仅做被动诱饵外传解码检测（URL/Base64/明文），无法解开强加密后外传的载荷"
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "default_suite",
+      "description": "执行标准多阶段动态实验（install -> page_load -> 可选 json_page -> interaction -> popup -> 可选 reload），适合通用扩展自动化行为取证",
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "target_url": {
+            "type": "string",
+            "description": "可选自定义 http(s) 测试页 URL；不传时使用内置本地诱饵测试页"
+          },
+          "with_json_page": {
+            "type": "boolean",
+            "description": "是否额外打开 application/json 响应诱饵页（触发 JSON 格式化等扩展）"
+          },
+          "network_mode": {
+            "type": "string",
+            "enum": [
+              "block_external",
+              "observe_only"
+            ],
+            "description": "网络策略，默认 block_external 阻断非本地回环外联并记为 blocked"
+          },
+          "allow_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "在 block_external 模式下额外放行的域名白名单（例如 [\"example.com\"]）"
+          },
+          "extra_wait_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30,
+            "description": "主要场景结束后额外静默观察的秒数（0~30），用于捕获延时触发行为"
+          },
+          "with_reload": {
+            "type": "boolean",
+            "description": "是否在场景结束后复用同一 profile 重启浏览器观测持久化行为（reload）"
+          },
+          "screenshots": {
+            "type": "boolean",
+            "description": "是否在关键步骤保存只读 PNG 截图，默认 true"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scenario_id": "page_visit",
+      "description": "加载扩展后访问指定页面（或默认诱饵页），并按参数执行输入填充、元素点击与滚动操作",
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "要访问的 http(s) 页面 URL；不传时使用内置本地诱饵页"
+          },
+          "fill_inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "CSS 选择器到填充文本的键值对映射"
+          },
+          "click_selectors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "按顺序尝试点击的元素 CSS 选择器列表"
+          },
+          "scroll": {
+            "type": "boolean",
+            "description": "是否在页面交互后模拟鼠标滚轮与滚动，默认 true"
+          },
+          "network_mode": {
+            "type": "string",
+            "enum": [
+              "block_external",
+              "observe_only"
+            ],
+            "description": "网络策略，默认 block_external"
+          },
+          "allow_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "在 block_external 模式下额外放行的域名白名单（例如 [\"example.com\"]）"
+          },
+          "extra_wait_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30,
+            "description": "主要场景结束后额外静默观察的秒数（0~30），用于捕获延时触发行为"
+          },
+          "screenshots": {
+            "type": "boolean",
+            "description": "是否保存截图，默认 true"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scenario_id": "popup_interact",
+      "description": "加载扩展并准备活动标签页上下文，随后打开 manifest 声明的 default_popup（优先真实工具栏 chrome.action.openPopup）或指定扩展页面执行输入与点击交互",
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "target_url": {
+            "type": "string",
+            "description": "可选前置活动页 http(s) URL（用于给 chrome.action.openPopup 提供活动标签页上下文）"
+          },
+          "page": {
+            "type": "string",
+            "description": "可选扩展内相对页面路径，例如 popup.html；省略则使用 manifest 声明的 default_popup"
+          },
+          "input_selector": {
+            "type": "string",
+            "description": "可选弹窗内输入框 CSS 选择器"
+          },
+          "test_value": {
+            "type": "string",
+            "description": "可选填写到 input_selector 的测试值"
+          },
+          "submit_selector": {
+            "type": "string",
+            "description": "可选弹窗内提交或按钮 CSS 选择器；省略且未指定 input_selector 时自动探测最多 5 个可见控件"
+          },
+          "network_mode": {
+            "type": "string",
+            "enum": [
+              "block_external",
+              "observe_only"
+            ],
+            "description": "网络策略，默认 block_external"
+          },
+          "allow_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "在 block_external 模式下额外放行的域名白名单（例如 [\"example.com\"]）"
+          },
+          "extra_wait_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30,
+            "description": "主要场景结束后额外静默观察的秒数（0~30），用于捕获延时触发行为"
+          },
+          "screenshots": {
+            "type": "boolean",
+            "description": "是否保存截图，默认 true"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observations": {
+    "network": {
+      "supported": true,
+      "limitations": [
+        "默认 block_external 模式阻断所有非本地回环及非 allowHosts 外网连接并记为 blocked",
+        "Service Worker 发起的请求缺少 CDP initiator 调用栈（initiator 字段为 null）"
+      ]
+    },
+    "websocket": {
+      "supported": true,
+      "limitations": [
+        "捕获网页与 direct-url 弹窗内发起的 WebSocket 握手与消息帧（载荷上限 4096 字符），暂未单独挂载 Service Worker 内 WebSocket 会话"
+      ]
+    },
+    "dom_injection": {
+      "supported": true,
+      "limitations": [
+        "通过外部只读 MutationObserver 监控扩展向非扩展网页注入的 DOM、样式表（style/link）与 <html> data-* 属性改写，单页上限 200 条"
+      ]
+    },
+    "unsolicited_tab": {
+      "supported": true,
+      "limitations": []
+    },
+    "honeytoken_exfil": {
+      "supported": true,
+      "limitations": [
+        "基于内置诱饵凭证（假邮箱/假密码/假 Cookie/假 JWT/JSON 诱饵）的明文与 URL/Base64 解码扫描，无法解密 AES/RSA 强加密载荷"
+      ]
+    },
+    "storage_snapshot": {
+      "supported": true,
+      "limitations": [
+        "仅在 install 后及运行结束节点读取 chrome.storage.local 只读快照（单键序列化超 512 字符截断）；仅当检测到活动 Service Worker 时可采集"
+      ]
+    },
+    "alarms": {
+      "supported": true,
+      "limitations": [
+        "仅在 install 后及运行结束节点读取 chrome.alarms.getAll() 只读快照；需存在活动 Service Worker"
+      ]
+    },
+    "fingerprint_api": {
+      "supported": true,
+      "limitations": [
+        "覆盖主世界 Canvas/WebGL/Audio 指纹 API 及扩展隔离世界异步/交互调用；隔离世界注入第 0 毫秒的同步顶层调用可能早于 CDP 注入而漏捕，单页上限 100 条"
+      ]
+    },
+    "page_metrics": {
+      "supported": true,
+      "limitations": []
+    },
+    "console": {
+      "supported": true,
+      "limitations": []
+    },
+    "runtime_error": {
+      "supported": true,
+      "limitations": []
+    },
+    "runtime_message": {
+      "supported": false,
+      "limitations": [
+        "当前采用外部无侵入 CDP 观测，未在扩展内部 Hook chrome.runtime.sendMessage / onMessage 消息体"
+      ]
+    },
+    "storage_write": {
+      "supported": false,
+      "limitations": [
+        "当前仅提供 storage_snapshot 阶段性只读键快照，未 Hook 单次 chrome.storage.*.set 写入调用"
+      ]
+    }
+  }
+}

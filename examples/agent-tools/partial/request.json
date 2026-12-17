@@ -1,0 +1,19 @@
+{
+  "request_id": "req_demo_dynamic_partial_001",
+  "sample_id": "demo_evil_sim_unpacked",
+  "sample_sha256": "5aa4a8906b2a7559478b68b62efbd9d3c96280374e60f4f64bc444e2f05d0183",
+  "sample_path": "C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\fixtures\\evil-sim-extension",
+  "output_dir": "C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\examples\\agent-tools\\partial\\artifacts",
+  "timeout_seconds": 90,
+  "scenario_id": "default_suite",
+  "scenario_args": {
+    "network_mode": "block_external",
+    "screenshots": true
+  },
+  "requested_observations": [
+    "network",
+    "honeytoken_exfil",
+    "dom_injection",
+    "runtime_message"
+  ]
+}

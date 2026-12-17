@@ -1,0 +1,16 @@
+{
+  "request_id": "req_demo_dynamic_failed_001",
+  "sample_id": "demo_missing_sample",
+  "sample_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "sample_path": "C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\fixtures\\does-not-exist-sample.crx",
+  "output_dir": "C:\\Users\\irving\\.gemini\\antigravity\\scratch\\dynamic-poc\\examples\\agent-tools\\failed\\artifacts",
+  "timeout_seconds": 60,
+  "scenario_id": "default_suite",
+  "scenario_args": {
+    "network_mode": "block_external"
+  },
+  "requested_observations": [
+    "network",
+    "honeytoken_exfil"
+  ]
+}
